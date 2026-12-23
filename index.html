@@ -1,0 +1,1796 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AturGaji - Kalkulator Alokasi Gaji & Rekap 12 Bulan</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome untuk Ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Kustomisasi scrollbar halus */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Hilangkan panah default pada input number */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+    <!-- Custom Confirmation Modal (Pengganti confirm() bawaan browser) -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 transition-opacity">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-100 transform transition-all scale-100">
+            <div class="flex items-center gap-3 mb-4">
+                <div id="modalIconBg" class="w-11 h-11 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 text-lg">
+                    <i id="modalIcon" class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <h3 id="modalTitle" class="text-lg font-bold text-slate-900">Konfirmasi Aksi</h3>
+                    <p id="modalSubtitle" class="text-xs text-slate-500">Pastikan pilihanmu sudah sesuai</p>
+                </div>
+            </div>
+            <p id="modalMessage" class="text-sm text-slate-600 leading-relaxed mb-6">
+                Apakah kamu yakin ingin melanjutkan tindakan ini?
+            </p>
+            <div class="flex items-center justify-end gap-3">
+                <button id="modalCancelBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors">
+                    Batal
+                </button>
+                <button id="modalConfirmBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors">
+                    Ya, Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header / Navbar -->
+    <header class="bg-white border-b border-slate-200/80 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-200">
+                    <i class="fa-solid fa-wallet text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 leading-none">
+                        Atur<span class="text-indigo-600">Gaji</span>
+                    </h1>
+                    <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5">Kalkulator Alokasi & Rekap 12 Bulan</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <a href="#rekapSection" class="text-xs sm:text-sm font-semibold text-slate-600 hover:text-indigo-600 bg-slate-100 hover:bg-indigo-50 px-3 py-2 rounded-xl transition-colors flex items-center gap-1.5">
+                    <i class="fa-solid fa-calendar-check text-indigo-500"></i>
+                    <span>Lihat Rekap (<span id="headerRecapCount">0</span>/12)</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+        
+        <!-- SECTION 1: KALKULATOR ALOKASI -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- Kolom Kiri: Form Input Pemasukan & Pengaturan Alokasi (7 Kolom di Desktop) -->
+            <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 space-y-6">
+                
+                <!-- Header Card -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <span class="w-2 h-6 rounded-full bg-indigo-600 inline-block"></span>
+                            1. Input Gaji & Atur Pos Dana
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Masukkan gaji bulanan, atur potongan, lalu bagi ke 4 pos utama.</p>
+                    </div>
+                    
+                    <!-- Toggle Pembagi Mingguan -->
+                    <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
+                        <span class="text-[11px] font-medium text-slate-500 pl-2">1 Bulan =</span>
+                        <button type="button" id="weekDiv4Btn" onclick="setWeekDivisor(4)" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all bg-white text-indigo-600 shadow-sm">
+                            4 Minggu
+                        </button>
+                        <button type="button" id="weekDiv433Btn" onclick="setWeekDivisor(4.33)" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">
+                            4,33 Minggu
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Input Gaji / Pemasukan -->
+                <div class="bg-gradient-to-br from-slate-900 to-slate-800 rounded-2xl p-4 sm:p-5 text-white shadow-md space-y-4">
+                    <div>
+                        <label for="salaryInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">
+                            Total Gaji Kotor / Pemasukan Bruto Bulanan
+                        </label>
+                        <div class="relative flex items-center">
+                            <span class="absolute left-4 text-lg sm:text-xl font-bold text-emerald-400">Rp</span>
+                            <input 
+                                type="text" 
+                                id="salaryInput" 
+                                inputmode="numeric"
+                                placeholder="0"
+                                value="6.000.000"
+                                class="w-full bg-white/10 border border-white/15 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/30 rounded-xl py-3 pl-12 pr-10 text-xl sm:text-2xl font-extrabold text-white placeholder-slate-400 outline-none transition-all"
+                            >
+                            <button type="button" onclick="clearSalary()" title="Kosongkan Gaji" class="absolute right-3 text-slate-400 hover:text-white p-1.5 rounded-lg transition-colors">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                        <!-- Quick Salary Chips -->
+                        <div class="flex flex-wrap items-center gap-1.5 mt-3">
+                            <span class="text-[11px] text-slate-400 mr-1">Contoh cepat:</span>
+                            <button type="button" onclick="setSalaryPreset(3500000)" class="text-[11px] bg-white/10 hover:bg-white/20 text-slate-200 px-2.5 py-1 rounded-lg transition-colors">3,5 Jt</button>
+                            <button type="button" onclick="setSalaryPreset(5000000)" class="text-[11px] bg-white/10 hover:bg-white/20 text-slate-200 px-2.5 py-1 rounded-lg transition-colors">5 Jt</button>
+                            <button type="button" onclick="setSalaryPreset(7500000)" class="text-[11px] bg-white/10 hover:bg-white/20 text-slate-200 px-2.5 py-1 rounded-lg transition-colors">7,5 Jt</button>
+                            <button type="button" onclick="setSalaryPreset(10000000)" class="text-[11px] bg-white/10 hover:bg-white/20 text-slate-200 px-2.5 py-1 rounded-lg transition-colors">10 Jt</button>
+                            <button type="button" onclick="setSalaryPreset(15000000)" class="text-[11px] bg-white/10 hover:bg-white/20 text-slate-200 px-2.5 py-1 rounded-lg transition-colors">15 Jt</button>
+                        </div>
+                    </div>
+
+                    <!-- Fitur Potongan Gaji (Gaji Kotor -> Gaji Bersih) -->
+                    <div class="pt-3 border-t border-white/10">
+                        <div class="flex items-center justify-between gap-2">
+                            <button type="button" onclick="toggleDeductionPanel()" class="flex items-center gap-2 text-xs font-bold text-amber-300 hover:text-amber-200 transition-colors">
+                                <i class="fa-solid fa-scissors"></i>
+                                <span>Potongan Gaji (Atur Nominal Sendiri)</span>
+                                <i id="deductionChevron" class="fa-solid fa-chevron-down text-[10px] transition-transform rotate-180"></i>
+                            </button>
+                            <span id="headerTotalDeductionBadge" class="text-xs font-bold text-rose-300 bg-rose-500/20 border border-rose-400/30 px-2.5 py-0.5 rounded-full">
+                                - Rp 0
+                            </span>
+                        </div>
+
+                        <!-- Panel Rincian Potongan Dinamis -->
+                        <div id="deductionPanel" class="mt-3 space-y-2.5 bg-slate-950/50 p-3.5 rounded-xl border border-white/10">
+                            <div class="flex items-center justify-between text-[11px] text-slate-400">
+                                <span>Rincian potongan (otomatis mengurangi Gaji Kotor):</span>
+                                <button type="button" onclick="addDeductionItem()" class="text-indigo-300 hover:text-indigo-200 font-semibold flex items-center gap-1 bg-white/5 hover:bg-white/10 px-2 py-1 rounded-lg transition-colors">
+                                    <i class="fa-solid fa-plus"></i> Tambah Potongan
+                                </button>
+                            </div>
+                            <div id="deductionListContainer" class="space-y-2">
+                                <!-- Item potongan dirender lewat JS -->
+                            </div>
+                        </div>
+
+                        <!-- Ringkasan Gaji Bersih (Take-Home Pay / THP) -->
+                        <div class="mt-3 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <span class="text-[11px] uppercase tracking-wider text-slate-400 block">Gaji Bersih (Take-Home Pay)</span>
+                                <span class="text-[11px] text-slate-400">Dasar pembagian 4 pos dana di bawah</span>
+                            </div>
+                            <div class="text-right">
+                                <span id="netSalaryDisplay" class="text-lg sm:text-xl font-extrabold text-emerald-400">Rp 6.000.000</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pilihan Mode Perhitungan & Preset -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
+                    <!-- Mode Switcher -->
+                    <div class="flex items-center gap-1.5 bg-slate-200/80 p-1 rounded-xl">
+                        <button type="button" id="modePercentBtn" onclick="setAllocationMode('percent')" class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-indigo-600 shadow-sm flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-percent"></i> Persentase (%)
+                        </button>
+                        <button type="button" id="modeNominalBtn" onclick="setAllocationMode('nominal')" class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-rupiah-sign"></i> Nominal Tetap (Rp)
+                        </button>
+                    </div>
+
+                    <!-- Preset Persentase 4 Pos -->
+                    <div id="presetContainer" class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-xs font-medium text-slate-500">Preset 4 Pos:</span>
+                        <button type="button" onclick="applyPreset(50, 20, 15, 15)" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200/60 transition-colors" title="50% Bulanan, 20% Fleksibel, 15% Darurat, 15% Tabungan">
+                            50/20/15/15
+                        </button>
+                        <button type="button" onclick="applyPreset(50, 15, 15, 20)" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition-colors" title="50% Bulanan, 15% Fleksibel, 15% Darurat, 20% Tabungan">
+                            50/15/15/20
+                        </button>
+                        <button type="button" onclick="applyPreset(60, 15, 10, 15)" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition-colors" title="60% Bulanan, 15% Fleksibel, 10% Darurat, 15% Tabungan">
+                            60/15/10/15
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4 Kategori Alokasi Utama -->
+                <div class="space-y-4">
+                    
+                    <!-- Pos 1: Uang Bulanan / Mingguan -->
+                    <div class="p-4 rounded-2xl border border-blue-100 bg-blue-50/40 hover:border-blue-200 transition-colors">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex items-start gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm shadow-blue-200">
+                                    <i class="fa-solid fa-basket-shopping"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-slate-900 text-sm sm:text-base">Uang Bulanan / Mingguan</h3>
+                                    <p class="text-xs text-slate-500">Kebutuhan pokok, makan harian, transport, kos/tagihan rutin.</p>
+                                </div>
+                            </div>
+                            
+                            <!-- Input Field -->
+                            <div class="flex items-center gap-2 self-end sm:self-center w-full sm:w-auto">
+                                <div class="relative flex-1 sm:w-44">
+                                    <span id="prefixBulanan" class="hidden absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+                                    <input 
+                                        type="text" 
+                                        id="inputBulanan" 
+                                        inputmode="decimal"
+                                        value="50"
+                                        class="w-full bg-white border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl py-2 px-3 pr-8 text-right font-bold text-slate-900 text-sm sm:text-base outline-none transition-all"
+                                    >
+                                    <span id="suffixBulanan" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-3 pt-2.5 border-t border-blue-100/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span class="text-slate-600">Hasil Bulanan: <strong id="calcBulananRp" class="text-blue-700 font-bold">Rp 3.000.000</strong></span>
+                            <span class="bg-blue-100 text-blue-800 px-2.5 py-0.5 rounded-full font-semibold">
+                                Jatah Mingguan: <span id="calcBulananWeek">Rp 750.000</span>/mgg
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Pos 2: Dana Fleksibel -->
+                    <div class="p-4 rounded-2xl border border-amber-100 bg-amber-50/40 hover:border-amber-200 transition-colors">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex items-start gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm shadow-amber-200">
+                                    <i class="fa-solid fa-mug-hot"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-slate-900 text-sm sm:text-base">Dana Fleksibel</h3>
+                                    <p class="text-xs text-slate-500">Jajan kopi, nongkrong, hiburan, hobi, & self-reward.</p>
+                                </div>
+                            </div>
+                            
+                            <!-- Input Field -->
+                            <div class="flex items-center gap-2 self-end sm:self-center w-full sm:w-auto">
+                                <div class="relative flex-1 sm:w-44">
+                                    <span id="prefixFleksibel" class="hidden absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+                                    <input 
+                                        type="text" 
+                                        id="inputFleksibel" 
+                                        inputmode="decimal"
+                                        value="20"
+                                        class="w-full bg-white border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl py-2 px-3 pr-8 text-right font-bold text-slate-900 text-sm sm:text-base outline-none transition-all"
+                                    >
+                                    <span id="suffixFleksibel" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-3 pt-2.5 border-t border-amber-100/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span class="text-slate-600">Hasil Bulanan: <strong id="calcFleksibelRp" class="text-amber-700 font-bold">Rp 1.200.000</strong></span>
+                            <span class="bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full font-semibold">
+                                Jatah Mingguan: <span id="calcFleksibelWeek">Rp 300.000</span>/mgg
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Pos 3: Dana Darurat -->
+                    <div class="p-4 rounded-2xl border border-emerald-100 bg-emerald-50/40 hover:border-emerald-200 transition-colors">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex items-start gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm shadow-emerald-200">
+                                    <i class="fa-solid fa-shield-halved"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-slate-900 text-sm sm:text-base">Dana Darurat</h3>
+                                    <p class="text-xs text-slate-500">Simpanan wajib tak terduga (pisahkan di rekening/instrumen aman).</p>
+                                </div>
+                            </div>
+                            
+                            <!-- Input Field -->
+                            <div class="flex items-center gap-2 self-end sm:self-center w-full sm:w-auto">
+                                <div class="relative flex-1 sm:w-44">
+                                    <span id="prefixDarurat" class="hidden absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+                                    <input 
+                                        type="text" 
+                                        id="inputDarurat" 
+                                        inputmode="decimal"
+                                        value="15"
+                                        class="w-full bg-white border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 rounded-xl py-2 px-3 pr-8 text-right font-bold text-slate-900 text-sm sm:text-base outline-none transition-all"
+                                    >
+                                    <span id="suffixDarurat" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-3 pt-2.5 border-t border-emerald-100/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span class="text-slate-600">Target Bulanan: <strong id="calcDaruratRp" class="text-emerald-700 font-bold">Rp 900.000</strong>/bln</span>
+                            <span class="text-emerald-700 font-medium">
+                                Proyeksi 12 Bln: <strong id="calcDaruratYear">Rp 10.800.000</strong>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Pos 4: Pos Tabungan Pribadi -->
+                    <div class="p-4 rounded-2xl border border-violet-100 bg-violet-50/40 hover:border-violet-200 transition-colors">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex items-start gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-violet-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm shadow-violet-200">
+                                    <i class="fa-solid fa-piggy-bank"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-slate-900 text-sm sm:text-base">Pos Tabungan Pribadi</h3>
+                                    <p class="text-xs text-slate-500">Tabungan tujuan pribadi, beli barang impian, aset, atau investasi.</p>
+                                </div>
+                            </div>
+                            
+                            <!-- Input Field -->
+                            <div class="flex items-center gap-2 self-end sm:self-center w-full sm:w-auto">
+                                <div class="relative flex-1 sm:w-44">
+                                    <span id="prefixTabungan" class="hidden absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+                                    <input 
+                                        type="text" 
+                                        id="inputTabungan" 
+                                        inputmode="decimal"
+                                        value="15"
+                                        class="w-full bg-white border border-slate-300 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 rounded-xl py-2 px-3 pr-8 text-right font-bold text-slate-900 text-sm sm:text-base outline-none transition-all"
+                                    >
+                                    <span id="suffixTabungan" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-3 pt-2.5 border-t border-violet-100/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span class="text-slate-600">Setoran Bulanan: <strong id="calcTabunganRp" class="text-violet-700 font-bold">Rp 900.000</strong>/bln</span>
+                            <div class="flex items-center gap-2">
+                                <span class="bg-violet-100 text-violet-800 px-2.5 py-0.5 rounded-full font-semibold">
+                                    Mingguan: <span id="calcTabunganWeek">Rp 225.000</span>/mgg
+                                </span>
+                                <span class="text-violet-700 font-medium hidden sm:inline">
+                                    12 Bln: <strong id="calcTabunganYear">Rp 10.800.000</strong>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Indikator Status & Sisa Alokasi -->
+                <div id="statusAlertBox" class="p-4 rounded-2xl border bg-emerald-50 border-emerald-200 text-emerald-900 transition-all">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <i id="statusAlertIcon" class="fa-solid fa-circle-check text-xl text-emerald-600"></i>
+                            <div>
+                                <p id="statusAlertTitle" class="text-sm font-bold">Alokasi Gaji Bersih Pas 100%!</p>
+                                <p id="statusAlertDesc" class="text-xs opacity-90">Seluruh pemasukan Rp 6.000.000 sudah terbagi habis dengan rapi.</p>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span id="statusTotalBadge" class="inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-600 text-white">
+                                100%
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Kolom Kanan: Visualisasi Ringkas & Simpan ke Rekap (5 Kolom di Desktop) -->
+            <div class="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
+                
+                <!-- Card Ringkasan & Visual Proporsi -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 space-y-5">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <span class="w-2 h-6 rounded-full bg-emerald-500 inline-block"></span>
+                            2. Ringkasan & Jatah Mingguan
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Panduan pegangan uang biar nggak boncos di akhir bulan.</p>
+                    </div>
+
+                    <!-- Multi-segment Progress Bar -->
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-xs font-semibold text-slate-600">
+                            <span>Proporsi Alokasi (dari THP)</span>
+                            <span id="barTotalLabel">Total: 100%</span>
+                        </div>
+                        <div class="w-full h-4 bg-slate-100 rounded-full overflow-hidden flex p-0.5 border border-slate-200/60">
+                            <div id="barBulanan" style="width: 50%" class="bg-blue-600 h-full rounded-l-full transition-all duration-300" title="Uang Bulanan"></div>
+                            <div id="barFleksibel" style="width: 20%" class="bg-amber-500 h-full transition-all duration-300" title="Dana Fleksibel"></div>
+                            <div id="barDarurat" style="width: 15%" class="bg-emerald-600 h-full transition-all duration-300" title="Dana Darurat"></div>
+                            <div id="barTabungan" style="width: 15%" class="bg-violet-600 h-full rounded-r-full transition-all duration-300" title="Pos Tabungan"></div>
+                        </div>
+                        <!-- Legend -->
+                        <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-1 text-xs text-slate-600">
+                            <div class="flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0"></span>
+                                <span>Bulanan (<span id="legendPctBulanan">50%</span>)</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0"></span>
+                                <span>Fleksibel (<span id="legendPctFleksibel">20%</span>)</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0"></span>
+                                <span>Darurat (<span id="legendPctDarurat">15%</span>)</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-violet-600 shrink-0"></span>
+                                <span>Tabungan (<span id="legendPctTabungan">15%</span>)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Highlight Cards Rincian Mingguan & Simpanan -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 pt-1">
+                        <!-- Card Mingguan Rutin -->
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+                            <div>
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600">Uang Mingguan (Rutin)</span>
+                                <div id="summaryWeekBulanan" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">Rp 750.000</div>
+                                <span class="text-[11px] text-slate-500">Per bulan: <span id="summaryMonthBulanan">Rp 3.000.000</span></span>
+                            </div>
+                            <div class="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-calendar-week"></i>
+                            </div>
+                        </div>
+
+                        <!-- Card Mingguan Fleksibel -->
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+                            <div>
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Jatah Jajan / Fleksibel</span>
+                                <div id="summaryWeekFleksibel" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">Rp 300.000</div>
+                                <span class="text-[11px] text-slate-500">Per bulan: <span id="summaryMonthFleksibel">Rp 1.200.000</span></span>
+                            </div>
+                            <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-ticket"></i>
+                            </div>
+                        </div>
+
+                        <!-- Card Dana Darurat -->
+                        <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 flex items-center justify-between">
+                            <div>
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Sisihkan Dana Darurat</span>
+                                <div id="summaryMonthDarurat" class="text-lg sm:text-xl font-extrabold text-emerald-900 mt-0.5">Rp 900.000</div>
+                                <span class="text-[11px] text-emerald-700">Amankan di rekening terpisah</span>
+                            </div>
+                            <div class="w-10 h-10 rounded-full bg-emerald-200/70 text-emerald-700 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-shield-halved"></i>
+                            </div>
+                        </div>
+
+                        <!-- Card Pos Tabungan -->
+                        <div class="p-3.5 rounded-xl bg-violet-50/70 border border-violet-200/80 flex items-center justify-between">
+                            <div>
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-violet-700">Setoran Pos Tabungan</span>
+                                <div id="summaryMonthTabungan" class="text-lg sm:text-xl font-extrabold text-violet-900 mt-0.5">Rp 900.000</div>
+                                <span class="text-[11px] text-violet-700">Setara <span id="summaryWeekTabungan">Rp 225.000</span>/minggu</span>
+                            </div>
+                            <div class="w-10 h-10 rounded-full bg-violet-200/70 text-violet-700 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-piggy-bank"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Form Simpan ke Rekap Bulanan -->
+                    <div class="pt-4 border-t border-slate-100 space-y-3">
+                        <label for="monthSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                            Simpan Hasil Ini ke Rekap Bulanan
+                        </label>
+                        <div class="flex flex-col sm:flex-row gap-2.5">
+                            <select id="monthSelect" class="flex-1 bg-slate-50 border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none cursor-pointer">
+                                <option value="0">Bulan 1 - Januari</option>
+                                <option value="1">Bulan 2 - Februari</option>
+                                <option value="2">Bulan 3 - Maret</option>
+                                <option value="3">Bulan 4 - April</option>
+                                <option value="4">Bulan 5 - Mei</option>
+                                <option value="5">Bulan 6 - Juni</option>
+                                <option value="6">Bulan 7 - Juli</option>
+                                <option value="7">Bulan 8 - Agustus</option>
+                                <option value="8">Bulan 9 - September</option>
+                                <option value="9">Bulan 10 - Oktober</option>
+                                <option value="10">Bulan 11 - November</option>
+                                <option value="11">Bulan 12 - Desember</option>
+                            </select>
+                            <button type="button" id="saveRecapBtn" onclick="handleSaveToRecap()" class="bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold text-sm px-5 py-2.5 rounded-xl shadow-md shadow-indigo-200 transition-all flex items-center justify-center gap-2 shrink-0">
+                                <i class="fa-solid fa-floppy-disk"></i>
+                                <span>Simpan Rekap</span>
+                            </button>
+                        </div>
+                        <p id="selectedMonthStatus" class="text-[11px] text-slate-500 flex items-center gap-1.5">
+                            <i class="fa-solid fa-circle-info text-indigo-500"></i>
+                            <span>Slot Januari saat ini masih kosong.</span>
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- SECTION 2: REKAP 12 BULAN -->
+        <section id="rekapSection" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 space-y-6">
+            
+            <!-- Header Rekap & Tombol Aksi -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <h2 class="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
+                            <span class="w-2 h-6 rounded-full bg-violet-600 inline-block"></span>
+                            3. Rekap Alokasi 12 Bulan
+                        </h2>
+                        <span id="recapBadgeCount" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700">
+                            0 / 12 Bulan Terisi
+                        </span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">Pantau akumulasi gaji bersih, potongan, dana darurat, dan tabungan selama setahun penuh.</p>
+                </div>
+
+                <!-- Tombol Aksi Rekap -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="copyRecapText()" class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors flex items-center gap-1.5">
+                        <i class="fa-regular fa-copy"></i>
+                        <span>Salin Teks</span>
+                    </button>
+                    <button type="button" onclick="exportToCSV()" class="px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 transition-colors flex items-center gap-1.5">
+                        <i class="fa-solid fa-file-csv"></i>
+                        <span>Unduh CSV</span>
+                    </button>
+                    <button type="button" onclick="confirmResetAllRecap()" class="px-3.5 py-2 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/70 transition-colors flex items-center gap-1.5">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span>Reset Semua</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dashboard Akumulasi 12 Bulan (Kartu Ringkasan Tahunan) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-semibold text-slate-500">Total Gaji Kotor (12 Bln)</span>
+                        <i class="fa-solid fa-sack-dollar text-slate-400"></i>
+                    </div>
+                    <div id="annualSalary" class="text-lg sm:text-xl font-extrabold text-slate-900">Rp 0</div>
+                    <div class="text-[11px] text-rose-600 font-medium mt-1">Total Potongan: <span id="annualDeduction">Rp 0</span></div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-slate-900 text-white shadow-sm">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-semibold text-slate-300">Total Gaji Bersih / THP</span>
+                        <i class="fa-solid fa-wallet text-emerald-400"></i>
+                    </div>
+                    <div id="annualNetSalary" class="text-lg sm:text-xl font-extrabold text-emerald-400">Rp 0</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Total dana bersih dialokasikan</div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-blue-50/60 border border-blue-100">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-semibold text-blue-700">Total Uang Bulanan</span>
+                        <i class="fa-solid fa-basket-shopping text-blue-500"></i>
+                    </div>
+                    <div id="annualBulanan" class="text-lg sm:text-xl font-extrabold text-blue-900">Rp 0</div>
+                    <div class="text-[11px] text-blue-700/80 mt-1">Kebutuhan rutin setahun</div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-amber-50/60 border border-amber-100">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-semibold text-amber-700">Total Dana Fleksibel</span>
+                        <i class="fa-solid fa-mug-hot text-amber-500"></i>
+                    </div>
+                    <div id="annualFleksibel" class="text-lg sm:text-xl font-extrabold text-amber-900">Rp 0</div>
+                    <div class="text-[11px] text-amber-700/80 mt-1">Hiburan & lifestyle setahun</div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-200/60">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-semibold text-emerald-100">Dana Darurat Terkumpul</span>
+                        <i class="fa-solid fa-shield-halved text-emerald-200"></i>
+                    </div>
+                    <div id="annualDarurat" class="text-lg sm:text-xl font-extrabold text-white">Rp 0</div>
+                    <div class="text-[11px] text-emerald-100 mt-1">Total dana darurat 12 bulan</div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-md shadow-violet-200/60">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-semibold text-violet-100">Tabungan Terkumpul</span>
+                        <i class="fa-solid fa-piggy-bank text-violet-200"></i>
+                    </div>
+                    <div id="annualTabungan" class="text-lg sm:text-xl font-extrabold text-white">Rp 0</div>
+                    <div class="text-[11px] text-violet-100 mt-1">Total pos tabungan 12 bulan</div>
+                </div>
+            </div>
+
+            <!-- Tabel Rekap 12 Bulan Responsif -->
+            <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                <table class="w-full text-left border-collapse min-w-[1050px]">
+                    <thead>
+                        <tr class="bg-slate-100/90 text-slate-600 text-[11px] uppercase tracking-wider border-b border-slate-200">
+                            <th class="py-3.5 px-4 font-bold">Bulan</th>
+                            <th class="py-3.5 px-4 font-bold">Gaji Kotor</th>
+                            <th class="py-3.5 px-4 font-bold">Potongan</th>
+                            <th class="py-3.5 px-4 font-bold">Gaji Bersih (THP)</th>
+                            <th class="py-3.5 px-4 font-bold">Uang Bulanan <span class="normal-case font-normal text-slate-400">(+Mgg)</span></th>
+                            <th class="py-3.5 px-4 font-bold">Fleksibel</th>
+                            <th class="py-3.5 px-4 font-bold">Dana Darurat</th>
+                            <th class="py-3.5 px-4 font-bold">Tabungan</th>
+                            <th class="py-3.5 px-4 font-bold text-center">Status</th>
+                            <th class="py-3.5 px-4 font-bold text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recapTableBody" class="divide-y divide-slate-100 text-sm">
+                        <!-- Baris 1 s/d 12 akan dirender via JavaScript -->
+                    </tbody>
+                    <tfoot>
+                        <tr class="bg-slate-900 text-white font-bold text-xs sm:text-sm">
+                            <td class="py-4 px-4 rounded-bl-xl">TOTAL 12 BULAN</td>
+                            <td id="tfootSalary" class="py-4 px-4">Rp 0</td>
+                            <td id="tfootDeduction" class="py-4 px-4 text-rose-300">Rp 0</td>
+                            <td id="tfootNetSalary" class="py-4 px-4 text-emerald-300">Rp 0</td>
+                            <td id="tfootBulanan" class="py-4 px-4 text-blue-300">Rp 0</td>
+                            <td id="tfootFleksibel" class="py-4 px-4 text-amber-300">Rp 0</td>
+                            <td id="tfootDarurat" class="py-4 px-4 text-emerald-300">Rp 0</td>
+                            <td id="tfootTabungan" class="py-4 px-4 text-violet-300">Rp 0</td>
+                            <td id="tfootStatus" class="py-4 px-4 text-center text-xs font-normal text-slate-300">0/12 Terisi</td>
+                            <td class="py-4 px-4 rounded-br-xl"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200/80 py-6 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+            <p><strong>AturGaji</strong> &mdash; Kalkulator Finansial Pribadi & Rekap 12 Bulan.</p>
+            <p class="flex items-center gap-1.5">
+                <i class="fa-solid fa-lock text-emerald-600"></i>
+                <span>Privasi aman: Semua data disimpan lokal di browser kamu.</span>
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        // ==========================================
+        // KONSTANTA & HELPER FORMATTER
+        // ==========================================
+        const MONTHS = [
+            'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+        ];
+
+        const STORAGE_KEY_CALC_V1 = 'aturgaji_calc_state_v1';
+        const STORAGE_KEY_RECAP_V1 = 'aturgaji_recap_12m_v1';
+        const STORAGE_KEY_CALC = 'aturgaji_calc_state_v2';
+        const STORAGE_KEY_RECAP = 'aturgaji_recap_12m_v2';
+
+        function formatRibuan(angka) {
+            const num = Math.round(Number(angka) || 0);
+            return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+
+        function formatRupiah(angka) {
+            const num = Math.round(Number(angka) || 0);
+            const isNeg = num < 0;
+            const formatted = Math.abs(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            return `${isNeg ? '-' : ''}Rp ${formatted}`;
+        }
+
+        function parseRupiahOnly(str) {
+            if (typeof str === 'number') return Math.round(str);
+            const cleaned = String(str || '').replace(/[^0-9]/g, '');
+            return cleaned ? parseInt(cleaned, 10) : 0;
+        }
+
+        // ==========================================
+        // TOAST & CUSTOM CONFIRM MODAL
+        // ==========================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+
+            const styles = {
+                success: 'bg-emerald-900 text-white border-emerald-700',
+                warning: 'bg-amber-900 text-white border-amber-700',
+                error: 'bg-rose-900 text-white border-rose-700',
+                info: 'bg-slate-900 text-white border-slate-700'
+            };
+            const icons = {
+                success: 'fa-circle-check text-emerald-400',
+                warning: 'fa-triangle-exclamation text-amber-400',
+                error: 'fa-circle-exclamation text-rose-400',
+                info: 'fa-circle-info text-indigo-400'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                <i class="fa-solid ${icons[type] || icons.info} text-base shrink-0"></i>
+                <span class="flex-1">${message}</span>
+            `;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function openConfirmModal({ title, subtitle, message, confirmText = 'Ya, Lanjutkan', isDanger = false, onConfirm }) {
+            const modal = document.getElementById('confirmModal');
+            const iconBg = document.getElementById('modalIconBg');
+            const icon = document.getElementById('modalIcon');
+            const confirmBtn = document.getElementById('modalConfirmBtn');
+
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalSubtitle').textContent = subtitle || 'Pastikan pilihanmu sudah sesuai';
+            document.getElementById('modalMessage').textContent = message;
+            confirmBtn.textContent = confirmText;
+
+            if (isDanger) {
+                iconBg.className = 'w-11 h-11 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 text-lg';
+                icon.className = 'fa-solid fa-trash-can';
+                confirmBtn.className = 'px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm transition-colors';
+            } else {
+                iconBg.className = 'w-11 h-11 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 text-lg';
+                icon.className = 'fa-solid fa-triangle-exclamation';
+                confirmBtn.className = 'px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors';
+            }
+
+            currentConfirmCallback = onConfirm;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirmModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            currentConfirmCallback = null;
+        }
+
+        document.getElementById('modalCancelBtn').addEventListener('click', closeConfirmModal);
+        document.getElementById('modalConfirmBtn').addEventListener('click', () => {
+            if (typeof currentConfirmCallback === 'function') {
+                currentConfirmCallback();
+            }
+            closeConfirmModal();
+        });
+        document.getElementById('confirmModal').addEventListener('click', (e) => {
+            if (e.target.id === 'confirmModal') closeConfirmModal();
+        });
+
+        // ==========================================
+        // STATE APLIKASI
+        // ==========================================
+        let appState = {
+            salary: 6000000,
+            mode: 'percent', // 'percent' atau 'nominal'
+            weekDivisor: 4,  // 4 atau 4.33
+            bulananVal: 50,
+            fleksibelVal: 20,
+            daruratVal: 15,
+            tabunganVal: 15,
+            deductionPanelOpen: true,
+            deductions: [
+                { id: 'ded_1', name: 'Pajak Penghasilan (PPh 21)', type: 'nominal', value: 0 },
+                { id: 'ded_2', name: 'BPJS Kesehatan & TK', type: 'nominal', value: 0 }
+            ],
+            selectedMonth: new Date().getMonth()
+        };
+
+        let recapData = new Array(12).fill(null);
+        let currentConfirmCallback = null;
+
+        // ==========================================
+        // LOCAL STORAGE PERSISTENCE & MIGRASI DATA
+        // ==========================================
+        function saveStateToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY_CALC, JSON.stringify(appState));
+                localStorage.setItem(STORAGE_KEY_RECAP, JSON.stringify(recapData));
+            } catch (e) {
+                console.warn('Gagal menyimpan ke localStorage:', e);
+            }
+        }
+
+        function loadStateFromStorage() {
+            try {
+                const savedCalc = localStorage.getItem(STORAGE_KEY_CALC) || localStorage.getItem(STORAGE_KEY_CALC_V1);
+                if (savedCalc) {
+                    const parsed = JSON.parse(savedCalc);
+                    appState = { ...appState, ...parsed };
+                    if (typeof appState.tabunganVal !== 'number') {
+                        appState.tabunganVal = 0;
+                    }
+                    if (!Array.isArray(appState.deductions)) {
+                        appState.deductions = [
+                            { id: 'ded_1', name: 'Pajak Penghasilan (PPh 21)', type: 'nominal', value: 0 },
+                            { id: 'ded_2', name: 'BPJS Kesehatan & TK', type: 'nominal', value: 0 }
+                        ];
+                    }
+                }
+                const savedRecap = localStorage.getItem(STORAGE_KEY_RECAP) || localStorage.getItem(STORAGE_KEY_RECAP_V1);
+                if (savedRecap) {
+                    const parsedRecap = JSON.parse(savedRecap);
+                    if (Array.isArray(parsedRecap) && parsedRecap.length === 12) {
+                        recapData = parsedRecap.map(item => {
+                            if (!item) return null;
+                            const deduction = typeof item.deduction === 'number' ? item.deduction : 0;
+                            const netSalary = typeof item.netSalary === 'number' ? item.netSalary : Math.max(0, (item.salary || 0) - deduction);
+                            const tabungan = typeof item.tabungan === 'number' ? item.tabungan : 0;
+                            const weekTabungan = typeof item.weekTabungan === 'number' ? item.weekTabungan : Math.round(tabungan / (item.weekDivisor || 4));
+                            return {
+                                ...item,
+                                deduction,
+                                netSalary,
+                                tabungan,
+                                weekTabungan,
+                                deductionDetails: Array.isArray(item.deductionDetails) ? item.deductionDetails : []
+                            };
+                        });
+                    }
+                }
+            } catch (e) {
+                console.warn('Gagal memuat data dari localStorage:', e);
+            }
+        }
+
+        // ==========================================
+        // FITUR POTONGAN GAJI DINAMIS
+        // ==========================================
+        function toggleDeductionPanel(forceState) {
+            appState.deductionPanelOpen = typeof forceState === 'boolean' ? forceState : !appState.deductionPanelOpen;
+            const panel = document.getElementById('deductionPanel');
+            const chevron = document.getElementById('deductionChevron');
+            if (appState.deductionPanelOpen) {
+                panel.classList.remove('hidden');
+                chevron.classList.add('rotate-180');
+            } else {
+                panel.classList.add('hidden');
+                chevron.classList.remove('rotate-180');
+            }
+            saveStateToStorage();
+        }
+
+        function addDeductionItem() {
+            const newId = 'ded_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+            appState.deductions.push({
+                id: newId,
+                name: 'Potongan Lainnya',
+                type: 'nominal',
+                value: 0
+            });
+            if (!appState.deductionPanelOpen) {
+                toggleDeductionPanel(true);
+            }
+            renderDeductionList();
+            updateCalculatorUI();
+        }
+
+        function removeDeductionItem(id) {
+            appState.deductions = appState.deductions.filter(item => item.id !== id);
+            renderDeductionList();
+            updateCalculatorUI();
+        }
+
+        function updateDeductionName(id, newName) {
+            const item = appState.deductions.find(d => d.id === id);
+            if (item) {
+                item.name = newName;
+                saveStateToStorage();
+            }
+        }
+
+        function toggleDeductionType(id) {
+            const item = appState.deductions.find(d => d.id === id);
+            if (!item) return;
+            const gross = appState.salary || 0;
+            if (item.type === 'nominal') {
+                item.type = 'percent';
+                item.value = gross > 0 ? parseFloat(((item.value / gross) * 100).toFixed(2)) : 0;
+            } else {
+                item.type = 'nominal';
+                item.value = Math.round((item.value / 100) * gross);
+            }
+            renderDeductionList();
+            updateCalculatorUI();
+        }
+
+        function updateDeductionValue(id, rawStr) {
+            const item = appState.deductions.find(d => d.id === id);
+            if (!item) return;
+            if (item.type === 'percent') {
+                let valStr = rawStr.replace(',', '.').replace(/[^0-9.]/g, '');
+                const parts = valStr.split('.');
+                if (parts.length > 2) valStr = parts[0] + '.' + parts.slice(1).join('');
+                item.value = parseFloat(valStr) || 0;
+            } else {
+                item.value = parseRupiahOnly(rawStr);
+            }
+            updateCalculatorUI();
+        }
+
+        function getTotalDeduction() {
+            const gross = appState.salary || 0;
+            let total = 0;
+            appState.deductions.forEach(item => {
+                if (item.type === 'percent') {
+                    total += Math.round(((item.value || 0) / 100) * gross);
+                } else {
+                    total += (item.value || 0);
+                }
+            });
+            return total;
+        }
+
+        function renderDeductionList() {
+            const container = document.getElementById('deductionListContainer');
+            container.innerHTML = '';
+
+            if (appState.deductions.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400 italic py-1">Tidak ada item potongan. Klik "+ Tambah Potongan" untuk menambah.</p>`;
+                return;
+            }
+
+            appState.deductions.forEach(item => {
+                const row = document.createElement('div');
+                row.className = 'flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-white/5 p-2 rounded-xl border border-white/10';
+
+                const formattedVal = item.type === 'percent'
+                    ? (item.value > 0 ? item.value : '')
+                    : (item.value > 0 ? formatRibuan(item.value) : '');
+
+                row.innerHTML = `
+                    <input type="text" value="${item.name.replace(/"/g, '&quot;')}" 
+                        oninput="updateDeductionName('${item.id}', this.value)"
+                        placeholder="Nama potongan (mis. PPh 21, BPJS, Cicilan)"
+                        class="flex-1 bg-white/10 border border-white/10 focus:border-indigo-400 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-400 outline-none">
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="toggleDeductionType('${item.id}')" title="Ganti satuan Rp / %"
+                            class="px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-amber-300 shrink-0 transition-colors">
+                            ${item.type === 'percent' ? '%' : 'Rp'}
+                        </button>
+                        <input type="text" inputmode="decimal" value="${formattedVal}" placeholder="0"
+                            oninput="updateDeductionValue('${item.id}', this.value); ${item.type === 'nominal' ? 'this.value = parseRupiahOnly(this.value) > 0 ? formatRibuan(parseRupiahOnly(this.value)) : \'\'' : ''}"
+                            class="w-32 sm:w-36 bg-white/10 border border-white/10 focus:border-rose-400 rounded-lg px-2.5 py-1.5 text-right text-xs font-bold text-white placeholder-slate-400 outline-none">
+                        <button type="button" onclick="removeDeductionItem('${item.id}')" title="Hapus Potongan"
+                            class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-white/10 transition-colors">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        // ==========================================
+        // KALKULASI & RENDER UI KALKULATOR
+        // ==========================================
+        function getCalculatedValues() {
+            const grossSalary = appState.salary || 0;
+            const totalDeduction = getTotalDeduction();
+            const netSalary = Math.max(0, grossSalary - totalDeduction);
+
+            let rpBulanan = 0, rpFleksibel = 0, rpDarurat = 0, rpTabungan = 0;
+            let pctBulanan = 0, pctFleksibel = 0, pctDarurat = 0, pctTabungan = 0;
+
+            if (appState.mode === 'percent') {
+                pctBulanan = appState.bulananVal || 0;
+                pctFleksibel = appState.fleksibelVal || 0;
+                pctDarurat = appState.daruratVal || 0;
+                pctTabungan = appState.tabunganVal || 0;
+
+                rpBulanan = Math.round((pctBulanan / 100) * netSalary);
+                rpFleksibel = Math.round((pctFleksibel / 100) * netSalary);
+                rpDarurat = Math.round((pctDarurat / 100) * netSalary);
+                rpTabungan = Math.round((pctTabungan / 100) * netSalary);
+            } else {
+                rpBulanan = appState.bulananVal || 0;
+                rpFleksibel = appState.fleksibelVal || 0;
+                rpDarurat = appState.daruratVal || 0;
+                rpTabungan = appState.tabunganVal || 0;
+
+                if (netSalary > 0) {
+                    pctBulanan = (rpBulanan / netSalary) * 100;
+                    pctFleksibel = (rpFleksibel / netSalary) * 100;
+                    pctDarurat = (rpDarurat / netSalary) * 100;
+                    pctTabungan = (rpTabungan / netSalary) * 100;
+                }
+            }
+
+            const totalAllocatedRp = rpBulanan + rpFleksibel + rpDarurat + rpTabungan;
+            const totalAllocatedPct = pctBulanan + pctFleksibel + pctDarurat + pctTabungan;
+            const diffRp = netSalary - totalAllocatedRp;
+            const diffPct = 100 - totalAllocatedPct;
+
+            const weekBulanan = Math.round(rpBulanan / appState.weekDivisor);
+            const weekFleksibel = Math.round(rpFleksibel / appState.weekDivisor);
+            const weekTabungan = Math.round(rpTabungan / appState.weekDivisor);
+
+            return {
+                salary: grossSalary,
+                totalDeduction,
+                netSalary,
+                rpBulanan,
+                rpFleksibel,
+                rpDarurat,
+                rpTabungan,
+                pctBulanan,
+                pctFleksibel,
+                pctDarurat,
+                pctTabungan,
+                totalAllocatedRp,
+                totalAllocatedPct,
+                diffRp,
+                diffPct,
+                weekBulanan,
+                weekFleksibel,
+                weekTabungan
+            };
+        }
+
+        function updateCalculatorUI() {
+            const calc = getCalculatedValues();
+
+            // Update info Potongan & Gaji Bersih (THP)
+            document.getElementById('headerTotalDeductionBadge').textContent = `- ${formatRupiah(calc.totalDeduction)}`;
+            const netEl = document.getElementById('netSalaryDisplay');
+            netEl.textContent = formatRupiah(calc.netSalary);
+            if (calc.totalDeduction > calc.salary && calc.salary > 0) {
+                netEl.className = 'text-lg sm:text-xl font-extrabold text-rose-400';
+            } else {
+                netEl.className = 'text-lg sm:text-xl font-extrabold text-emerald-400';
+            }
+
+            // Update hasil nominal di tiap kartu input
+            document.getElementById('calcBulananRp').textContent = formatRupiah(calc.rpBulanan);
+            document.getElementById('calcBulananWeek').textContent = formatRupiah(calc.weekBulanan);
+
+            document.getElementById('calcFleksibelRp').textContent = formatRupiah(calc.rpFleksibel);
+            document.getElementById('calcFleksibelWeek').textContent = formatRupiah(calc.weekFleksibel);
+
+            document.getElementById('calcDaruratRp').textContent = formatRupiah(calc.rpDarurat);
+            document.getElementById('calcDaruratYear').textContent = formatRupiah(calc.rpDarurat * 12);
+
+            document.getElementById('calcTabunganRp').textContent = formatRupiah(calc.rpTabungan);
+            document.getElementById('calcTabunganWeek').textContent = formatRupiah(calc.weekTabungan);
+            document.getElementById('calcTabunganYear').textContent = formatRupiah(calc.rpTabungan * 12);
+
+            // Update Ringkasan Kanan
+            document.getElementById('summaryWeekBulanan').textContent = formatRupiah(calc.weekBulanan);
+            document.getElementById('summaryMonthBulanan').textContent = formatRupiah(calc.rpBulanan);
+
+            document.getElementById('summaryWeekFleksibel').textContent = formatRupiah(calc.weekFleksibel);
+            document.getElementById('summaryMonthFleksibel').textContent = formatRupiah(calc.rpFleksibel);
+
+            document.getElementById('summaryMonthDarurat').textContent = formatRupiah(calc.rpDarurat);
+
+            document.getElementById('summaryMonthTabungan').textContent = formatRupiah(calc.rpTabungan);
+            document.getElementById('summaryWeekTabungan').textContent = formatRupiah(calc.weekTabungan);
+
+            // Update Visual Progress Bar
+            const safeTotal = Math.max(calc.totalAllocatedPct, 100);
+            const hasBase = calc.netSalary > 0 || appState.mode === 'percent';
+            const wBulanan = hasBase ? Math.min((calc.pctBulanan / safeTotal) * 100, 100) : 0;
+            const wFleksibel = hasBase ? Math.min((calc.pctFleksibel / safeTotal) * 100, 100) : 0;
+            const wDarurat = hasBase ? Math.min((calc.pctDarurat / safeTotal) * 100, 100) : 0;
+            const wTabungan = hasBase ? Math.min((calc.pctTabungan / safeTotal) * 100, 100) : 0;
+
+            document.getElementById('barBulanan').style.width = `${wBulanan}%`;
+            document.getElementById('barFleksibel').style.width = `${wFleksibel}%`;
+            document.getElementById('barDarurat').style.width = `${wDarurat}%`;
+            document.getElementById('barTabungan').style.width = `${wTabungan}%`;
+
+            document.getElementById('legendPctBulanan').textContent = `${calc.pctBulanan.toFixed(1).replace(/\.0$/, '')}%`;
+            document.getElementById('legendPctFleksibel').textContent = `${calc.pctFleksibel.toFixed(1).replace(/\.0$/, '')}%`;
+            document.getElementById('legendPctDarurat').textContent = `${calc.pctDarurat.toFixed(1).replace(/\.0$/, '')}%`;
+            document.getElementById('legendPctTabungan').textContent = `${calc.pctTabungan.toFixed(1).replace(/\.0$/, '')}%`;
+            document.getElementById('barTotalLabel').textContent = `Total: ${calc.totalAllocatedPct.toFixed(1).replace(/\.0$/, '')}% (${formatRupiah(calc.totalAllocatedRp)})`;
+
+            // Update Indikator Status (Pas, Sisa, atau Over-budget terhadap Gaji Bersih)
+            const alertBox = document.getElementById('statusAlertBox');
+            const alertIcon = document.getElementById('statusAlertIcon');
+            const alertTitle = document.getElementById('statusAlertTitle');
+            const alertDesc = document.getElementById('statusAlertDesc');
+            const alertBadge = document.getElementById('statusTotalBadge');
+
+            if (calc.totalDeduction > calc.salary && calc.salary > 0) {
+                alertBox.className = 'p-4 rounded-2xl border bg-rose-50 border-rose-200 text-rose-900 transition-all';
+                alertIcon.className = 'fa-solid fa-circle-exclamation text-xl text-rose-600';
+                alertTitle.textContent = 'Potongan Gaji Melebihi Gaji Kotor!';
+                alertDesc.textContent = `Total potongan (${formatRupiah(calc.totalDeduction)}) lebih besar dari gaji kotor (${formatRupiah(calc.salary)}).`;
+                alertBadge.className = 'inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-rose-600 text-white';
+                alertBadge.textContent = 'Cek Potongan';
+            } else if (calc.netSalary === 0 && appState.mode === 'percent') {
+                alertBox.className = 'p-4 rounded-2xl border bg-slate-100 border-slate-200 text-slate-700 transition-all';
+                alertIcon.className = 'fa-solid fa-circle-info text-xl text-slate-500';
+                alertTitle.textContent = 'Masukkan Nominal Gaji Dulu';
+                alertDesc.textContent = 'Isi gaji bulanan kamu di atas untuk melihat rincian Rupiah otomatis.';
+                alertBadge.className = 'inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-slate-600 text-white';
+                alertBadge.textContent = `${calc.totalAllocatedPct.toFixed(0)}%`;
+            } else if (Math.abs(calc.diffRp) <= 10 && calc.netSalary > 0) {
+                alertBox.className = 'p-4 rounded-2xl border bg-emerald-50 border-emerald-200 text-emerald-900 transition-all';
+                alertIcon.className = 'fa-solid fa-circle-check text-xl text-emerald-600';
+                alertTitle.textContent = 'Alokasi Gaji Bersih Pas 100%!';
+                alertDesc.textContent = `Seluruh Gaji Bersih (THP) ${formatRupiah(calc.netSalary)} sudah terbagi ke 4 pos.`;
+                alertBadge.className = 'inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-600 text-white';
+                alertBadge.textContent = '100% PAS';
+            } else if (calc.diffRp > 10) {
+                alertBox.className = 'p-4 rounded-2xl border bg-amber-50 border-amber-200 text-amber-900 transition-all';
+                alertIcon.className = 'fa-solid fa-triangle-exclamation text-xl text-amber-600';
+                alertTitle.textContent = `Ada Sisa Gaji Bersih: ${formatRupiah(calc.diffRp)}`;
+                alertDesc.textContent = `Baru ${calc.totalAllocatedPct.toFixed(1).replace(/\.0$/, '')}% dari THP terpakai. Masukkan sisa ${calc.diffPct.toFixed(1).replace(/\.0$/, '')}% ke Tabungan atau Dana Darurat.`;
+                alertBadge.className = 'inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-amber-500 text-white';
+                alertBadge.textContent = `Sisa ${formatRupiah(calc.diffRp)}`;
+            } else {
+                const overRp = Math.abs(calc.diffRp);
+                alertBox.className = 'p-4 rounded-2xl border bg-rose-50 border-rose-200 text-rose-900 transition-all';
+                alertIcon.className = 'fa-solid fa-circle-exclamation text-xl text-rose-600';
+                alertTitle.textContent = `Peringatan: Melebihi Gaji Bersih (${formatRupiah(overRp)})!`;
+                alertDesc.textContent = `Total 4 pos mencapai ${formatRupiah(calc.totalAllocatedRp)} (${calc.totalAllocatedPct.toFixed(1).replace(/\.0$/, '')}% dari THP). Kurangi salah satu pos.`;
+                alertBadge.className = 'inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-rose-600 text-white';
+                alertBadge.textContent = `Over ${formatRupiah(overRp)}`;
+            }
+
+            updateSelectedMonthStatus();
+            saveStateToStorage();
+        }
+
+        function updateSelectedMonthStatus() {
+            const idx = parseInt(document.getElementById('monthSelect').value, 10);
+            appState.selectedMonth = idx;
+            const statusEl = document.getElementById('selectedMonthStatus');
+            const existing = recapData[idx];
+
+            if (existing) {
+                const thp = typeof existing.netSalary === 'number' ? existing.netSalary : existing.salary;
+                statusEl.innerHTML = `
+                    <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                    <span>Slot <strong>${MONTHS[idx]}</strong> sudah terisi (THP ${formatRupiah(thp)}). Klik Simpan untuk menimpa.</span>
+                `;
+            } else {
+                statusEl.innerHTML = `
+                    <i class="fa-solid fa-circle-info text-indigo-500"></i>
+                    <span>Slot <strong>${MONTHS[idx]}</strong> saat ini masih kosong.</span>
+                `;
+            }
+        }
+
+        // ==========================================
+        // EVENT HANDLERS INPUT & MODE
+        // ==========================================
+        const salaryInputEl = document.getElementById('salaryInput');
+        const inputBulananEl = document.getElementById('inputBulanan');
+        const inputFleksibelEl = document.getElementById('inputFleksibel');
+        const inputDaruratEl = document.getElementById('inputDarurat');
+        const inputTabunganEl = document.getElementById('inputTabungan');
+
+        salaryInputEl.addEventListener('input', (e) => {
+            const raw = parseRupiahOnly(e.target.value);
+            appState.salary = raw;
+            e.target.value = raw > 0 ? formatRibuan(raw) : '';
+            updateCalculatorUI();
+        });
+
+        function clearSalary() {
+            appState.salary = 0;
+            salaryInputEl.value = '';
+            salaryInputEl.focus();
+            updateCalculatorUI();
+        }
+
+        function setSalaryPreset(amount) {
+            appState.salary = amount;
+            salaryInputEl.value = formatRibuan(amount);
+            updateCalculatorUI();
+            showToast(`Gaji kotor diatur ke ${formatRupiah(amount)}`, 'info');
+        }
+
+        function setWeekDivisor(divisor) {
+            appState.weekDivisor = divisor;
+            const btn4 = document.getElementById('weekDiv4Btn');
+            const btn433 = document.getElementById('weekDiv433Btn');
+
+            if (divisor === 4) {
+                btn4.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all bg-white text-indigo-600 shadow-sm';
+                btn433.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900';
+            } else {
+                btn433.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all bg-white text-indigo-600 shadow-sm';
+                btn4.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900';
+            }
+            updateCalculatorUI();
+        }
+
+        function setAllocationMode(newMode) {
+            if (appState.mode === newMode) return;
+            const calc = getCalculatedValues();
+            appState.mode = newMode;
+
+            const modePercentBtn = document.getElementById('modePercentBtn');
+            const modeNominalBtn = document.getElementById('modeNominalBtn');
+            const presetContainer = document.getElementById('presetContainer');
+
+            const prefixes = ['prefixBulanan', 'prefixFleksibel', 'prefixDarurat', 'prefixTabungan'];
+            const suffixes = ['suffixBulanan', 'suffixFleksibel', 'suffixDarurat', 'suffixTabungan'];
+            const inputs = [inputBulananEl, inputFleksibelEl, inputDaruratEl, inputTabunganEl];
+
+            if (newMode === 'percent') {
+                modePercentBtn.className = 'flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-indigo-600 shadow-sm flex items-center justify-center gap-1.5';
+                modeNominalBtn.className = 'flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5';
+                presetContainer.classList.remove('hidden');
+
+                prefixes.forEach(id => document.getElementById(id).classList.add('hidden'));
+                suffixes.forEach(id => document.getElementById(id).classList.remove('hidden'));
+                inputs.forEach(el => {
+                    el.classList.remove('pl-9', 'pr-3');
+                    el.classList.add('px-3', 'pr-8');
+                });
+
+                appState.bulananVal = parseFloat(calc.pctBulanan.toFixed(1)) || 0;
+                appState.fleksibelVal = parseFloat(calc.pctFleksibel.toFixed(1)) || 0;
+                appState.daruratVal = parseFloat(calc.pctDarurat.toFixed(1)) || 0;
+                appState.tabunganVal = parseFloat(calc.pctTabungan.toFixed(1)) || 0;
+
+                inputBulananEl.value = appState.bulananVal;
+                inputFleksibelEl.value = appState.fleksibelVal;
+                inputDaruratEl.value = appState.daruratVal;
+                inputTabunganEl.value = appState.tabunganVal;
+            } else {
+                modeNominalBtn.className = 'flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-indigo-600 shadow-sm flex items-center justify-center gap-1.5';
+                modePercentBtn.className = 'flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5';
+                presetContainer.classList.add('hidden');
+
+                prefixes.forEach(id => document.getElementById(id).classList.remove('hidden'));
+                suffixes.forEach(id => document.getElementById(id).classList.add('hidden'));
+                inputs.forEach(el => {
+                    el.classList.remove('px-3', 'pr-8');
+                    el.classList.add('pl-9', 'pr-3');
+                });
+
+                appState.bulananVal = calc.rpBulanan;
+                appState.fleksibelVal = calc.rpFleksibel;
+                appState.daruratVal = calc.rpDarurat;
+                appState.tabunganVal = calc.rpTabungan;
+
+                inputBulananEl.value = appState.bulananVal > 0 ? formatRibuan(appState.bulananVal) : '';
+                inputFleksibelEl.value = appState.fleksibelVal > 0 ? formatRibuan(appState.fleksibelVal) : '';
+                inputDaruratEl.value = appState.daruratVal > 0 ? formatRibuan(appState.daruratVal) : '';
+                inputTabunganEl.value = appState.tabunganVal > 0 ? formatRibuan(appState.tabunganVal) : '';
+            }
+
+            updateCalculatorUI();
+        }
+
+        function applyPreset(b, f, d, t) {
+            if (appState.mode !== 'percent') {
+                setAllocationMode('percent');
+            }
+            appState.bulananVal = b;
+            appState.fleksibelVal = f;
+            appState.daruratVal = d;
+            appState.tabunganVal = t;
+
+            inputBulananEl.value = b;
+            inputFleksibelEl.value = f;
+            inputDaruratEl.value = d;
+            inputTabunganEl.value = t;
+
+            updateCalculatorUI();
+            showToast(`Preset ${b}/${f}/${d}/${t} diterapkan`, 'info');
+        }
+
+        function handlePosInput(el, stateKey) {
+            if (appState.mode === 'percent') {
+                let valStr = el.value.replace(',', '.').replace(/[^0-9.]/g, '');
+                const parts = valStr.split('.');
+                if (parts.length > 2) {
+                    valStr = parts[0] + '.' + parts.slice(1).join('');
+                }
+                el.value = valStr;
+                appState[stateKey] = parseFloat(valStr) || 0;
+            } else {
+                const raw = parseRupiahOnly(el.value);
+                appState[stateKey] = raw;
+                el.value = raw > 0 ? formatRibuan(raw) : '';
+            }
+            updateCalculatorUI();
+        }
+
+        inputBulananEl.addEventListener('input', (e) => handlePosInput(e.target, 'bulananVal'));
+        inputFleksibelEl.addEventListener('input', (e) => handlePosInput(e.target, 'fleksibelVal'));
+        inputDaruratEl.addEventListener('input', (e) => handlePosInput(e.target, 'daruratVal'));
+        inputTabunganEl.addEventListener('input', (e) => handlePosInput(e.target, 'tabunganVal'));
+
+        document.getElementById('monthSelect').addEventListener('change', () => {
+            updateSelectedMonthStatus();
+            saveStateToStorage();
+        });
+
+        // ==========================================
+        // FITUR REKAP 12 BULAN
+        // ==========================================
+        function handleSaveToRecap() {
+            const calc = getCalculatedValues();
+            const monthIdx = parseInt(document.getElementById('monthSelect').value, 10);
+            const monthName = MONTHS[monthIdx];
+
+            if (calc.salary <= 0) {
+                showToast('Masukkan nominal gaji dulu sebelum menyimpan ke rekap!', 'warning');
+                salaryInputEl.focus();
+                return;
+            }
+
+            const executeSave = () => {
+                recapData[monthIdx] = {
+                    monthIndex: monthIdx,
+                    monthName: monthName,
+                    salary: calc.salary,
+                    deduction: calc.totalDeduction,
+                    netSalary: calc.netSalary,
+                    deductionDetails: JSON.parse(JSON.stringify(appState.deductions)),
+                    bulanan: calc.rpBulanan,
+                    weekBulanan: calc.weekBulanan,
+                    fleksibel: calc.rpFleksibel,
+                    weekFleksibel: calc.weekFleksibel,
+                    darurat: calc.rpDarurat,
+                    tabungan: calc.rpTabungan,
+                    weekTabungan: calc.weekTabungan,
+                    weekDivisor: appState.weekDivisor,
+                    updatedAt: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+                };
+
+                saveStateToStorage();
+                renderRecapTable();
+                updateSelectedMonthStatus();
+                showToast(`Alokasi bulan ${monthName} berhasil disimpan!`, 'success');
+
+                if (monthIdx < 11 && !recapData[monthIdx + 1]) {
+                    document.getElementById('monthSelect').value = monthIdx + 1;
+                    updateSelectedMonthStatus();
+                }
+            };
+
+            if (recapData[monthIdx]) {
+                const prevThp = typeof recapData[monthIdx].netSalary === 'number' ? recapData[monthIdx].netSalary : recapData[monthIdx].salary;
+                openConfirmModal({
+                    title: `Timpa Data ${monthName}?`,
+                    subtitle: 'Data bulan ini sudah pernah direkap sebelumnya',
+                    message: `Data ${monthName} sebelumnya (THP ${formatRupiah(prevThp)}) akan diganti dengan hitungan baru (THP ${formatRupiah(calc.netSalary)}). Lanjutkan?`,
+                    confirmText: 'Ya, Timpa Data',
+                    isDanger: false,
+                    onConfirm: executeSave
+                });
+            } else {
+                executeSave();
+            }
+        }
+
+        function loadMonthToCalculator(monthIdx) {
+            const item = recapData[monthIdx];
+            if (!item) return;
+
+            appState.salary = item.salary;
+            salaryInputEl.value = formatRibuan(item.salary);
+
+            if (Array.isArray(item.deductionDetails) && item.deductionDetails.length > 0) {
+                appState.deductions = JSON.parse(JSON.stringify(item.deductionDetails));
+                if ((item.deduction || 0) > 0) {
+                    toggleDeductionPanel(true);
+                }
+            } else if ((item.deduction || 0) > 0) {
+                appState.deductions = [
+                    { id: 'ded_loaded', name: 'Total Potongan Gaji', type: 'nominal', value: item.deduction }
+                ];
+                toggleDeductionPanel(true);
+            }
+            renderDeductionList();
+
+            if (item.weekDivisor) {
+                setWeekDivisor(item.weekDivisor);
+            }
+
+            setAllocationMode('nominal');
+            appState.bulananVal = item.bulanan;
+            appState.fleksibelVal = item.fleksibel;
+            appState.daruratVal = item.darurat;
+            appState.tabunganVal = item.tabungan || 0;
+
+            inputBulananEl.value = formatRibuan(item.bulanan);
+            inputFleksibelEl.value = formatRibuan(item.fleksibel);
+            inputDaruratEl.value = formatRibuan(item.darurat);
+            inputTabunganEl.value = (item.tabungan || 0) > 0 ? formatRibuan(item.tabungan) : '';
+
+            document.getElementById('monthSelect').value = monthIdx;
+            updateCalculatorUI();
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast(`Data ${MONTHS[monthIdx]} dimuat ke kalkulator untuk diedit`, 'info');
+        }
+
+        function deleteRecapMonth(monthIdx) {
+            const monthName = MONTHS[monthIdx];
+            openConfirmModal({
+                title: `Hapus Rekap ${monthName}?`,
+                subtitle: 'Data bulan ini akan dikosongkan',
+                message: `Apakah kamu yakin ingin menghapus catatan alokasi gaji untuk bulan ${monthName}?`,
+                confirmText: 'Hapus Bulan Ini',
+                isDanger: true,
+                onConfirm: () => {
+                    recapData[monthIdx] = null;
+                    saveStateToStorage();
+                    renderRecapTable();
+                    updateSelectedMonthStatus();
+                    showToast(`Data bulan ${monthName} dihapus`, 'info');
+                }
+            });
+        }
+
+        function confirmResetAllRecap() {
+            const filledCount = recapData.filter(Boolean).length;
+            if (filledCount === 0) {
+                showToast('Tabel rekap 12 bulan sudah kosong.', 'info');
+                return;
+            }
+
+            openConfirmModal({
+                title: 'Reset Seluruh Rekap 12 Bulan?',
+                subtitle: 'Tindakan ini tidak dapat dibatalkan',
+                message: `Semua data dari ${filledCount} bulan yang sudah tersimpan akan dihapus permanen. Pastikan kamu sudah mengunduh CSV jika perlu cadangan.`,
+                confirmText: 'Reset Semua',
+                isDanger: true,
+                onConfirm: () => {
+                    recapData = new Array(12).fill(null);
+                    saveStateToStorage();
+                    renderRecapTable();
+                    updateSelectedMonthStatus();
+                    showToast('Seluruh rekap 12 bulan berhasil direset.', 'success');
+                }
+            });
+        }
+
+        function renderRecapTable() {
+            const tbody = document.getElementById('recapTableBody');
+            tbody.innerHTML = '';
+
+            let totalSalary = 0;
+            let totalDeduction = 0;
+            let totalNetSalary = 0;
+            let totalBulanan = 0;
+            let totalFleksibel = 0;
+            let totalDarurat = 0;
+            let totalTabungan = 0;
+            let filledCount = 0;
+
+            MONTHS.forEach((monthName, idx) => {
+                const data = recapData[idx];
+                const tr = document.createElement('tr');
+
+                if (data) {
+                    filledCount++;
+                    const dDeduction = data.deduction || 0;
+                    const dNet = typeof data.netSalary === 'number' ? data.netSalary : Math.max(0, data.salary - dDeduction);
+                    const dTabungan = data.tabungan || 0;
+                    const dWeekTabungan = typeof data.weekTabungan === 'number' ? data.weekTabungan : Math.round(dTabungan / (data.weekDivisor || 4));
+
+                    totalSalary += data.salary;
+                    totalDeduction += dDeduction;
+                    totalNetSalary += dNet;
+                    totalBulanan += data.bulanan;
+                    totalFleksibel += data.fleksibel;
+                    totalDarurat += data.darurat;
+                    totalTabungan += dTabungan;
+
+                    tr.className = 'bg-white hover:bg-indigo-50/40 transition-colors';
+                    tr.innerHTML = `
+                        <td class="py-3.5 px-4 font-bold text-slate-900">
+                            <div class="flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 text-xs font-extrabold flex items-center justify-center">${idx + 1}</span>
+                                <div>
+                                    <div>${monthName}</div>
+                                    <div class="text-[10px] font-normal text-slate-400">Update: ${data.updatedAt || '-'}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4 font-semibold text-slate-700">${formatRupiah(data.salary)}</td>
+                        <td class="py-3.5 px-4 font-medium text-rose-600">${dDeduction > 0 ? '- ' + formatRupiah(dDeduction) : 'Rp 0'}</td>
+                        <td class="py-3.5 px-4 font-bold text-slate-900">${formatRupiah(dNet)}</td>
+                        <td class="py-3.5 px-4">
+                            <div class="font-semibold text-blue-700">${formatRupiah(data.bulanan)}</div>
+                            <div class="text-[11px] text-slate-500">${formatRupiah(data.weekBulanan)} / mgg</div>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <div class="font-semibold text-amber-700">${formatRupiah(data.fleksibel)}</div>
+                            <div class="text-[11px] text-slate-500">${formatRupiah(data.weekFleksibel)} / mgg</div>
+                        </td>
+                        <td class="py-3.5 px-4 font-bold text-emerald-700">${formatRupiah(data.darurat)}</td>
+                        <td class="py-3.5 px-4">
+                            <div class="font-bold text-violet-700">${formatRupiah(dTabungan)}</div>
+                            <div class="text-[11px] text-slate-500">${formatRupiah(dWeekTabungan)} / mgg</div>
+                        </td>
+                        <td class="py-3.5 px-4 text-center">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+                                <i class="fa-solid fa-check text-[10px]"></i> Terealisasi
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-right">
+                            <div class="inline-flex items-center gap-1.5">
+                                <button type="button" onclick="loadMonthToCalculator(${idx})" title="Edit / Muat ke Kalkulator" class="p-2 rounded-lg text-indigo-600 hover:bg-indigo-100 transition-colors">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </button>
+                                <button type="button" onclick="deleteRecapMonth(${idx})" title="Hapus Bulan Ini" class="p-2 rounded-lg text-rose-600 hover:bg-rose-100 transition-colors">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </td>
+                    `;
+                } else {
+                    tr.className = 'bg-slate-50/40 hover:bg-slate-100/60 transition-colors text-slate-400';
+                    tr.innerHTML = `
+                        <td class="py-3.5 px-4 font-medium text-slate-500">
+                            <div class="flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-lg bg-slate-200/70 text-slate-500 text-xs font-bold flex items-center justify-center">${idx + 1}</span>
+                                <span>${monthName}</span>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4">-</td>
+                        <td class="py-3.5 px-4">-</td>
+                        <td class="py-3.5 px-4">-</td>
+                        <td class="py-3.5 px-4">-</td>
+                        <td class="py-3.5 px-4">-</td>
+                        <td class="py-3.5 px-4">-</td>
+                        <td class="py-3.5 px-4">-</td>
+                        <td class="py-3.5 px-4 text-center">
+                            <span class="inline-block px-2.5 py-1 rounded-full text-xs font-medium bg-slate-200/70 text-slate-500">
+                                Belum diisi
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-right">
+                            <button type="button" onclick="quickSelectMonth(${idx})" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline px-2 py-1">
+                                + Isi Bulan Ini
+                            </button>
+                        </td>
+                    `;
+                }
+
+                tbody.appendChild(tr);
+            });
+
+            // Update Kartu Akumulasi 12 Bulan
+            document.getElementById('annualSalary').textContent = formatRupiah(totalSalary);
+            document.getElementById('annualDeduction').textContent = formatRupiah(totalDeduction);
+            document.getElementById('annualNetSalary').textContent = formatRupiah(totalNetSalary);
+            document.getElementById('annualBulanan').textContent = formatRupiah(totalBulanan);
+            document.getElementById('annualFleksibel').textContent = formatRupiah(totalFleksibel);
+            document.getElementById('annualDarurat').textContent = formatRupiah(totalDarurat);
+            document.getElementById('annualTabungan').textContent = formatRupiah(totalTabungan);
+
+            // Update Footer Tabel
+            document.getElementById('tfootSalary').textContent = formatRupiah(totalSalary);
+            document.getElementById('tfootDeduction').textContent = `- ${formatRupiah(totalDeduction)}`;
+            document.getElementById('tfootNetSalary').textContent = formatRupiah(totalNetSalary);
+            document.getElementById('tfootBulanan').textContent = formatRupiah(totalBulanan);
+            document.getElementById('tfootFleksibel').textContent = formatRupiah(totalFleksibel);
+            document.getElementById('tfootDarurat').textContent = formatRupiah(totalDarurat);
+            document.getElementById('tfootTabungan').textContent = formatRupiah(totalTabungan);
+            document.getElementById('tfootStatus').textContent = `${filledCount}/12 Terisi`;
+
+            // Update Badge Header
+            document.getElementById('headerRecapCount').textContent = filledCount;
+            document.getElementById('recapBadgeCount').textContent = `${filledCount} / 12 Bulan Terisi`;
+        }
+
+        function quickSelectMonth(idx) {
+            document.getElementById('monthSelect').value = idx;
+            updateSelectedMonthStatus();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast(`Pilih bulan ${MONTHS[idx]} siap disimpan!`, 'info');
+        }
+
+        // ==========================================
+        // EKSPOR CSV & SALIN REKAP
+        // ==========================================
+        function exportToCSV() {
+            const headers = [
+                'Bulan Ke', 'Nama Bulan', 'Gaji Kotor (Rp)', 'Potongan Gaji (Rp)', 'Gaji Bersih THP (Rp)',
+                'Uang Bulanan (Rp)', 'Uang Mingguan (Rp)', 'Dana Fleksibel (Rp)', 'Dana Darurat (Rp)',
+                'Pos Tabungan (Rp)', 'Tabungan Mingguan (Rp)', 'Status'
+            ];
+            const rows = [headers.join(',')];
+
+            let totSalary = 0, totDed = 0, totNet = 0, totBulanan = 0, totFleksibel = 0, totDarurat = 0, totTabungan = 0;
+
+            MONTHS.forEach((m, idx) => {
+                const d = recapData[idx];
+                if (d) {
+                    const ded = d.deduction || 0;
+                    const net = typeof d.netSalary === 'number' ? d.netSalary : Math.max(0, d.salary - ded);
+                    const tab = d.tabungan || 0;
+                    const wTab = typeof d.weekTabungan === 'number' ? d.weekTabungan : Math.round(tab / (d.weekDivisor || 4));
+
+                    totSalary += d.salary;
+                    totDed += ded;
+                    totNet += net;
+                    totBulanan += d.bulanan;
+                    totFleksibel += d.fleksibel;
+                    totDarurat += d.darurat;
+                    totTabungan += tab;
+
+                    rows.push([
+                        idx + 1,
+                        m,
+                        d.salary,
+                        ded,
+                        net,
+                        d.bulanan,
+                        d.weekBulanan,
+                        d.fleksibel,
+                        d.darurat,
+                        tab,
+                        wTab,
+                        'Terealisasi'
+                    ].join(','));
+                } else {
+                    rows.push([idx + 1, m, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'Belum Diisi'].join(','));
+                }
+            });
+
+            rows.push(['TOTAL', '12 BULAN', totSalary, totDed, totNet, totBulanan, '', totFleksibel, totDarurat, totTabungan, '', ''].join(','));
+
+            const csvContent = "data:text/csv;charset=utf-8," + encodeURIComponent(rows.join('\n'));
+            const link = document.createElement('a');
+            link.setAttribute('href', csvContent);
+            link.setAttribute('download', `Rekap_Alokasi_Gaji_12_Bulan_${new Date().getFullYear()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showToast('File CSV berhasil diunduh!', 'success');
+        }
+
+        function copyRecapText() {
+            let totSalary = 0, totDed = 0, totNet = 0, totBulanan = 0, totFleksibel = 0, totDarurat = 0, totTabungan = 0, count = 0;
+            let lines = ['📊 *REKAP ALOKASI GAJI 12 BULAN*', '--------------------------------'];
+
+            MONTHS.forEach((m, idx) => {
+                const d = recapData[idx];
+                if (d) {
+                    count++;
+                    const ded = d.deduction || 0;
+                    const net = typeof d.netSalary === 'number' ? d.netSalary : Math.max(0, d.salary - ded);
+                    const tab = d.tabungan || 0;
+
+                    totSalary += d.salary;
+                    totDed += ded;
+                    totNet += net;
+                    totBulanan += d.bulanan;
+                    totFleksibel += d.fleksibel;
+                    totDarurat += d.darurat;
+                    totTabungan += tab;
+
+                    lines.push(`${idx + 1}. *${m}*: Kotor ${formatRupiah(d.salary)} (Pot. ${formatRupiah(ded)} → THP ${formatRupiah(net)}) | Bulanan: ${formatRupiah(d.bulanan)} (${formatRupiah(d.weekBulanan)}/mgg) | Fleksibel: ${formatRupiah(d.fleksibel)} | Darurat: ${formatRupiah(d.darurat)} | Tabungan: ${formatRupiah(tab)}`);
+                }
+            });
+
+            if (count === 0) {
+                showToast('Belum ada data bulan yang disimpan untuk disalin.', 'warning');
+                return;
+            }
+
+            lines.push('--------------------------------');
+            lines.push(`💰 *TOTAL AKUMULASI (${count} Bulan)*:`);
+            lines.push(`• Total Gaji Kotor: ${formatRupiah(totSalary)}`);
+            lines.push(`• Total Potongan Gaji: ${formatRupiah(totDed)}`);
+            lines.push(`• Total Gaji Bersih (THP): ${formatRupiah(totNet)}`);
+            lines.push(`• Total Uang Bulanan: ${formatRupiah(totBulanan)}`);
+            lines.push(`• Total Dana Fleksibel: ${formatRupiah(totFleksibel)}`);
+            lines.push(`• Total Dana Darurat Terkumpul: ${formatRupiah(totDarurat)}`);
+            lines.push(`• Total Tabungan Terkumpul: ${formatRupiah(totTabungan)}`);
+
+            const textToCopy = lines.join('\n');
+
+            const textArea = document.createElement('textarea');
+            textArea.value = textToCopy;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Ringkasan rekap berhasil disalin ke clipboard!', 'success');
+            } catch (err) {
+                showToast('Gagal menyalin teks.', 'error');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        // ==========================================
+        // INISIALISASI SAAT HALAMAN DIMUAT
+        // ==========================================
+        function initApp() {
+            loadStateFromStorage();
+
+            salaryInputEl.value = appState.salary > 0 ? formatRibuan(appState.salary) : '';
+            document.getElementById('monthSelect').value = appState.selectedMonth;
+            setWeekDivisor(appState.weekDivisor);
+
+            renderDeductionList();
+            toggleDeductionPanel(appState.deductionPanelOpen || getTotalDeduction() > 0);
+
+            const savedBulanan = appState.bulananVal;
+            const savedFleksibel = appState.fleksibelVal;
+            const savedDarurat = appState.daruratVal;
+            const savedTabungan = appState.tabunganVal;
+
+            if (appState.mode === 'nominal') {
+                appState.mode = 'percent'; 
+                setAllocationMode('nominal');
+                appState.bulananVal = savedBulanan;
+                appState.fleksibelVal = savedFleksibel;
+                appState.daruratVal = savedDarurat;
+                appState.tabunganVal = savedTabungan;
+                inputBulananEl.value = savedBulanan > 0 ? formatRibuan(savedBulanan) : '';
+                inputFleksibelEl.value = savedFleksibel > 0 ? formatRibuan(savedFleksibel) : '';
+                inputDaruratEl.value = savedDarurat > 0 ? formatRibuan(savedDarurat) : '';
+                inputTabunganEl.value = savedTabungan > 0 ? formatRibuan(savedTabungan) : '';
+            } else {
+                inputBulananEl.value = savedBulanan;
+                inputFleksibelEl.value = savedFleksibel;
+                inputDaruratEl.value = savedDarurat;
+                inputTabunganEl.value = savedTabungan;
+            }
+
+            updateCalculatorUI();
+            renderRecapTable();
+        }
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
